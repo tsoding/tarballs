@@ -28,19 +28,16 @@ bool build_exec(Cmd *cmd, Procs *procs, const char *src_path, const char *bin_pa
 
 bool test_unpacker(Cmd *cmd)
 {
-    if (!delete_directory_recursively(BUILD_FOLDER"unpacked/")) return false;
-    if (!mkdir_if_not_exists(BUILD_FOLDER"unpacked/")) return false;
-
     cmd_append(cmd, BUILD_FOLDER"unpacker");
     cmd_append(cmd, BUILD_FOLDER"foo.tar");
-    cmd_append(cmd, BUILD_FOLDER"unpacked/");
+    cmd_append(cmd, BUILD_FOLDER);
     if (!cmd_run(cmd)) return false;
 
     cmd_append(cmd, "diff");
     cmd_append(cmd, "-u");
     cmd_append(cmd, "-r");
     cmd_append(cmd, "./foo/");
-    cmd_append(cmd, BUILD_FOLDER"unpacked/foo/");
+    cmd_append(cmd, BUILD_FOLDER"foo/");
     if (!cmd_run(cmd)) return false;
 
     return true;
@@ -50,7 +47,15 @@ bool test_packer(Cmd *cmd)
 {
     cmd_append(cmd, BUILD_FOLDER"packer");
     cmd_append(cmd, BUILD_FOLDER"bar.tar");
-    return cmd_run(cmd);
+    if (!cmd_run(cmd)) return false;
+
+    cmd_append(cmd, "tar");
+    cmd_append(cmd, "fvx");
+    cmd_append(cmd, BUILD_FOLDER"bar.tar");
+    cmd_append(cmd, "-C", BUILD_FOLDER);
+    if (!cmd_run(cmd)) return false;
+
+    return true;
 }
 
 int main(int argc, char **argv)
@@ -60,6 +65,9 @@ int main(int argc, char **argv)
     Cmd cmd = {0};
     Procs procs = {0};
 
+    if (file_exists(BUILD_FOLDER)) {
+        if (!delete_directory_recursively(BUILD_FOLDER)) return false;
+    }
     if (!mkdir_if_not_exists(BUILD_FOLDER)) return 1;
 
     cmd_append(&cmd, "tar");
@@ -74,7 +82,7 @@ int main(int argc, char **argv)
 
     if (!procs_flush(&procs)) return 1;
 
-    // if (!test_unpacker(&cmd)) return 1;
+    if (!test_unpacker(&cmd)) return 1;
     if (!test_packer(&cmd)) return 1;
 
     return 0;
